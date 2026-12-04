@@ -30,6 +30,7 @@ class SettingsManager(private val context: Context) {
         private val ONLY_ACTUAL_KEY = booleanPreferencesKey("only_actual")
         private val NOTIFICATION_VOLUME_KEY = floatPreferencesKey("notification_volume")
         private val ALERT_TIME_KEY = intPreferencesKey("alert_time")
+        private val ENHANCED_CHECK_KEY = booleanPreferencesKey("enhanced_check")
         private val SAVED_ADDRESSES_KEY = stringSetPreferencesKey("saved_addresses")
     }
 
@@ -59,6 +60,11 @@ class SettingsManager(private val context: Context) {
             preferences[ALERT_TIME_KEY] ?: 30
         }
 
+    val enhancedCheck: Flow<Boolean> = context.dataStore.data
+        .map { preferences ->
+            preferences[ENHANCED_CHECK_KEY] ?: false
+        }
+
     val savedAddresses: Flow<Set<String>> = context.dataStore.data
         .map { preferences ->
             preferences[SAVED_ADDRESSES_KEY] ?: emptySet()
@@ -86,6 +92,12 @@ class SettingsManager(private val context: Context) {
     suspend fun saveVolume(volume: Float) {
         context.dataStore.edit { preferences ->
             preferences[NOTIFICATION_VOLUME_KEY] = volume
+        }
+    }
+
+    suspend fun setEnhancedCheck(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[ENHANCED_CHECK_KEY] = enabled
         }
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ fun SettingsScreen(
     onBackAction: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val selectedIds by settingsManager.selectedQueueIds.collectAsState(initial = emptySet())
     val showDialog = remember { mutableStateOf(false) }
@@ -56,6 +58,19 @@ fun SettingsScreen(
     val startScreen by settingsManager.startScreen.collectAsState(initial = StartDestinations.ALL_QUEUES)
     val showAlertTimeDialog = remember { mutableStateOf(false) }
     val alertTime by settingsManager.alertTime.collectAsState(initial = 30)
+    val enhancedCheck by settingsManager.enhancedCheck.collectAsState(initial = false)
+    val toggleEnhanced: (Boolean) -> Unit = { enabled ->
+        scope.launch {
+            settingsManager.setEnhancedCheck(enabled)
+            if (enabled) {
+                try { EnhancedScheduleService.start(context) } catch (e: Exception) {
+                    Log.e(TAG, "Cannot start enhanced monitoring", e)
+                    settingsManager.setEnhancedCheck(false)
+                    snackbarHostState.showSnackbar(resources.getString(R.string.settings_checks_priority_service_start_error))
+                }
+            } else EnhancedScheduleService.stop(context)
+        }
+    }
 
     BackHandler {
         onBackAction()
@@ -215,6 +230,27 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // Заголовок для секції Сповіщень
+                SettingSectionTitle(stringResource(R.string.settings_checks_priority))
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable { toggleEnhanced(!enhancedCheck) }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_checks_priority_title), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (enhancedCheck) stringResource(R.string.settings_checks_priority_enhanced_text)
+                            else stringResource(R.string.settings_checks_priority_normal_text),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = enhancedCheck, onCheckedChange = toggleEnhanced)
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+
                 SettingSectionTitle(stringResource(R.string.settings_notification_title))
 
                 // Пункт: Час попередження

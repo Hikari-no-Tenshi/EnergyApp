@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Графік відключень</string>
+    <string name="service_special_use_description">Постійний, активований користувачем моніторинг графіків відключення електроенергії та своєчасне сповіщення про зміни в графіках.</string>
 
     <!-- Всі черги -->
     <string name="all_queues">Всі черги</string>
@@ -35,6 +36,16 @@
     <string name="notification_channel_description">Сповіщення про планові відключення світла</string>
     <string name="notification_enabled">Сповіщення увімкнено</string>
     <string name="notification_warning">Без цього дозволу ви не отримуватимете попереджень</string>
+    <string name="notification_enhanced_monitoring_channel_name">Режим моніторингу</string>
+    <string name="notification_enhanced_monitoring_channel_description">Постійний стан посиленої перевірки графіків</string>
+    <string name="notification_enhanced_monitoring_title">Графік відключень: посилений моніторинг</string>
+    <string name="notification_enhanced_monitoring_text">Перевірка графіків кожні 3 хвилини (за можливості)</string>
+    <string name="notification_enhanced_monitoring_waiting">Очікування першої перевірки</string>
+    <string name="notification_enhanced_monitoring_time">Остання перевірка: %1$s</string>
+    <string name="notification_enhanced_monitoring_time_error">Остання перевірка: %1$s (помилка)</string>
+    <string name="notification_monitor_last_success">Остання успішна перевірка сервісу: %1$s</string>
+    <string name="notification_monitor_no_success">Успішних перевірок сервісу ще не було</string>
+    <string name="notification_monitor_no_queues">Не вибрано жодної черги</string>
 
     <!-- Мої черги -->
     <string name="my_queues_title">Мої черги</string>
@@ -104,4 +115,9 @@
     <string name="settings_alert_time_title">Час попередження про відключення</string>
     <string name="settings_alert_time_description">Попередження спрацює за: %1$d хв</string>
     <string name="settings_alert_time_value">%1$d хвилин</string>
+    <string name="settings_checks_priority">Режим перевірки графіків</string>
+    <string name="settings_checks_priority_title">Посилений моніторинг</string>
+    <string name="settings_checks_priority_normal_text">Стандартний режим: WorkManager, не частіше ніж кожні 15 хв.</string>
+    <string name="settings_checks_priority_enhanced_text">Foreground Service: кожні 3 хв (за можливості). Постійне сповіщення.</string>
+    <string name="settings_checks_priority_service_start_error">Не вдалося запустити посилений моніторинг</string>
 </resources>

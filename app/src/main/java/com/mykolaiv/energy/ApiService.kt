@@ -1,9 +1,11 @@
 package com.mykolaiv.energy
 
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
+import java.util.concurrent.TimeUnit
 
 interface ApiService {
     @GET("api/outage-queue/by-type/3")
@@ -38,12 +40,27 @@ interface ApiService {
 
     companion object {
         private const val BASE_URL = "https://off.energy.mk.ua/"
-        fun create(): ApiService {
-            return Retrofit.Builder()
+
+        private val client: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS)
+                .build()
+        }
+
+        private val retrofit: Retrofit by lazy {
+            Retrofit.Builder()
                 .baseUrl(BASE_URL)
+                .client(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
-                .create(ApiService::class.java)
         }
+
+        private val instance: ApiService by lazy {
+            retrofit.create(ApiService::class.java)
+        }
+
+        fun create(): ApiService = instance
     }
 }

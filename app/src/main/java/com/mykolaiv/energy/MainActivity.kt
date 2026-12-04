@@ -99,6 +99,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleNotificationIntent(intent)
         settingsManager = SettingsManager(this)
+        lifecycleScope.launch {
+            if (settingsManager.enhancedCheck.first()) {
+                try { EnhancedScheduleService.start(this@MainActivity) }
+                catch (e: Exception) { Log.e(TAG, "Enhanced monitoring start failed", e) }
+            }
+        }
 
         // 1. Створюємо канал (завжди)
         createNotificationChannel()
