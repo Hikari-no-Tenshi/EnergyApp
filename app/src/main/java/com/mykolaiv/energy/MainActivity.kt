@@ -1022,6 +1022,9 @@ fun MainScreen(
                     val mergedItems = remember(filteredItems, times, currentTime) {
                         mergeScheduleItems(filteredItems, times)
                     }
+                    val groupedItems = remember(mergedItems) {
+                        mergedItems.groupBy { (item, _) -> item.outageQueueId }.entries.toList()
+                    }
 
                     // Відображення помилок
                     when {
@@ -1078,21 +1081,15 @@ fun MainScreen(
                                         bottom = 16.dp,
                                         start = 8.dp,
                                         end = 8.dp
-                                    )
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    // Додаємо key, який залежить від черги, ID тайм-серії та часу початку/кінця
-                                    items(
-                                        items = mergedItems,
-                                        key = { (item, tInfo) -> "${item.outageQueueId}_${tInfo.id}_${tInfo.start}_${tInfo.end}" }
-                                    ) { (item, tInfo) ->
-                                        val qName = queues[item.outageQueueId] ?: "ID: ${item.outageQueueId}"
-
-                                        OutageCard(
+                                    items(groupedItems, key = { it.key }) { (queueId, intervals) ->
+                                        QueueScheduleCard(
                                             context = context,
-                                            item = item,
-                                            queueName = qName,
-                                            time = tInfo,
-                                            isCurrent = isToday(selectedDate) && isTimeCurrent(tInfo.start, tInfo.end)
+                                            queueName = queues[queueId] ?: "ID: $queueId",
+                                            intervals = intervals,
+                                            isSelectedDateToday = isToday(selectedDate)
                                         )
                                     }
                                 }
@@ -1170,56 +1167,103 @@ fun mergeScheduleItems(
 ): List<Pair<OutageItem, TimeSeries>> {
     if (items.isEmpty()) return emptyList()
 
+    // Пріоритет типів: для одного часового інтервалу
+    // залишаємо тільки найважливіший запис.
+    val typePriority = mapOf(
+        "OFF" to 0,
+        "SURE_OFF" to 0,
+        "PROBABLY_OFF" to 1,
+        "POSSIBLE_OUTAGE" to 2
+    )
+
+    // Спочатку прибираємо дублікати однакових часових інтервалів
+    // у межах однієї черги та дати.
+    data class SlotKey(
+        val queueId: Int,
+        val date: String?,
+        val start: String,
+        val end: String
+    )
+
+    val uniqueItems = items
+        .filter { times.containsKey(it.timeSeriesId) }
+        .groupBy { item ->
+            val time = times.getValue(item.timeSeriesId)
+            SlotKey(
+                queueId = item.outageQueueId,
+                date = item.dateTo,
+                start = time.start,
+                end = time.end
+            )
+        }
+        .values
+        .mapNotNull { duplicates ->
+            duplicates.minWithOrNull(
+                compareBy(
+                    { typePriority[it.type] ?: Int.MAX_VALUE },
+                    { it.type }
+                )
+            )
+        }
+        .sortedWith(
+            compareBy(
+                { it.outageQueueId },
+                { times[it.timeSeriesId]?.start ?: "" },
+                { times[it.timeSeriesId]?.end ?: "" }
+            )
+        )
+
+    if (uniqueItems.isEmpty()) return emptyList()
+
     val result = mutableListOf<Pair<OutageItem, TimeSeries>>()
 
-    var currentItem = items[0]
-    var currentTime = times[currentItem.timeSeriesId] ?: return emptyList()
+    var currentItem = uniqueItems.first()
+    var currentTime = times.getValue(currentItem.timeSeriesId)
 
-    for (i in 1 until items.size) {
-        val nextItem = items[i]
-        val nextTime = times[nextItem.timeSeriesId] ?: continue
+    for (i in 1 until uniqueItems.size) {
+        val nextItem = uniqueItems[i]
+        val nextTime = times.getValue(nextItem.timeSeriesId)
 
-        // 1. Перевірка, чи обидва блоки є жорстким відключенням
-        val isBothStrictOff = (currentItem.type == "OFF" || currentItem.type == "SURE_OFF") &&
-                (nextItem.type == "OFF" || nextItem.type == "SURE_OFF")
+        val confirmedOffTypes = setOf("OFF", "SURE_OFF")
 
-        // 2. Умова однакового типу: або типи ідентичні (наприклад, обидва PROBABLY_OFF), або обидва strict off
-        val sameType = currentItem.type == nextItem.type || isBothStrictOff
-        val sameQueue = currentItem.outageQueueId == nextItem.outageQueueId
+        val sameType = currentItem.type == nextItem.type ||
+                (currentItem.type in confirmedOffTypes &&
+                        nextItem.type in confirmedOffTypes)
+
+        val sameQueue =
+            currentItem.outageQueueId == nextItem.outageQueueId
+
         val continuousTime = currentTime.end == nextTime.start
 
         if (sameType && sameQueue && continuousTime) {
-            // Об'єднуємо часовий проміжок
             currentTime = TimeSeries(
                 id = currentTime.id,
                 start = currentTime.start,
                 end = nextTime.end
             )
 
-            // Визначаємо результуючий тип для блоку відключень
             val finalType = when {
-                currentItem.type == "SURE_OFF" || nextItem.type == "SURE_OFF" -> "SURE_OFF"
-                currentItem.type == "OFF" || nextItem.type == "OFF" -> "OFF"
-                else -> "PROBABLY_OFF"
+                currentItem.type == "SURE_OFF" ||
+                        nextItem.type == "SURE_OFF" -> "SURE_OFF"
+
+                currentItem.type == "OFF" ||
+                        nextItem.type == "OFF" -> "OFF"
+
+                else -> currentItem.type
             }
 
-            // КРИТИЧНО: Оновлюємо currentItem, підставляючи дані нового кроку
-            // та синхронізуючи ID тайм-серії, щоб уникнути багів відображення в картках
             currentItem = nextItem.copy(
                 type = finalType,
                 timeSeriesId = currentTime.id
             )
         } else {
-            // Ланцюжок розірвався — зберігаємо накопичений блок
             result.add(currentItem to currentTime)
 
-            // Починаємо новий блок
             currentItem = nextItem
             currentTime = nextTime
         }
     }
 
-    // Не забуваємо додати фінальний хвіст
     result.add(currentItem to currentTime)
 
     return result

@@ -154,7 +154,9 @@ class ScheduleRepository(private val context: Context) {
         // Порядок відповіді API та службові ID не впливають на підпис.
         val canonical = myOutages.mapNotNull { item ->
             val date = item.dateTo?.take(10) ?: return@mapNotNull null
-            if (date != today.toString()) return@mapNotNull null
+            if (date != today.toString() || item.type !in outageTypes) {
+                return@mapNotNull null
+            }
             val time = timesMap[item.timeSeriesId] ?: return@mapNotNull null
             "${item.outageQueueId}|$date|${time.start}|${time.end}|${item.type}"
         }.distinct().sorted().joinToString("\n")

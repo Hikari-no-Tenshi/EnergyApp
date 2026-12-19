@@ -119,47 +119,84 @@ class EnhancedScheduleService : Service() {
             DateFormat.SHORT,
             DateFormat.MEDIUM
         ).format(Date())
+
         val status = if (success) {
             getString(R.string.notification_enhanced_monitoring_time, dateTime)
         } else {
             getString(R.string.notification_enhanced_monitoring_time_error, dateTime)
         }
-        updateForegroundNotification(status)
+
+        updateForegroundNotification(
+            status = status,
+            showLastSuccess = !success
+        )
     }
 
-    private fun updateForegroundNotification(status: String) {
-        lastStatus = status
-        val last = checkState.lastServiceSuccess
-        val lastSuccessText = if (last > 0L) {
-            val formatted = DateFormat.getDateTimeInstance(
-                DateFormat.SHORT, DateFormat.MEDIUM
-            ).format(Date(last))
-            getString(R.string.notification_monitor_last_success, formatted)
-        } else {
-            getString(R.string.notification_monitor_no_success)
-        }
-        val open = PendingIntent.getActivity(
+    private val openMainActivityIntent by lazy {
+        PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
             },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun updateForegroundNotification(
+        status: String,
+        showLastSuccess: Boolean = false
+    ) {
+        lastStatus = status
+
+        val lastSuccessText = if (showLastSuccess) {
+            val last = checkState.lastServiceSuccess
+
+            if (last > 0L) {
+                val formatted = DateFormat.getDateTimeInstance(
+                    DateFormat.SHORT,
+                    DateFormat.MEDIUM
+                ).format(Date(last))
+
+                getString(R.string.notification_monitor_last_success, formatted)
+            } else {
+                getString(R.string.notification_monitor_no_success)
+            }
+        } else {
+            null
+        }
+
+        val notificationText = buildString {
+            append(getString(R.string.notification_enhanced_monitoring_text))
+            append('\n')
+            append(status)
+
+            lastSuccessText?.let {
+                append('\n')
+                append(it)
+            }
+        }
+
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle(getString(R.string.notification_enhanced_monitoring_title))
-            .setContentText(lastSuccessText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(
-                "${getString(R.string.notification_enhanced_monitoring_text)}\n$status\n$lastSuccessText"
-            ))
-            .setContentIntent(open)
+            .setContentTitle(
+                getString(R.string.notification_enhanced_monitoring_title)
+            )
+            .setContentText(status)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(notificationText)
+            )
+            .setContentIntent(openMainActivityIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-        // Updating the same foreground notification ID avoids a separate notify() call.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIFICATION_ID,

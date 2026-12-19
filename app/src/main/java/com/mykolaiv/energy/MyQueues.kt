@@ -136,6 +136,9 @@ fun MyQueuesScreen(
     val mergedMyItems = remember(myFilteredItems, times, currentTime) {
         mergeScheduleItems(myFilteredItems, times)
     }
+    val groupedItems = remember(mergedMyItems) {
+        mergedMyItems.groupBy { (item, _) -> item.outageQueueId }.entries.toList()
+    }
 
     BackHandler {
         onBackAction()
@@ -272,17 +275,14 @@ fun MyQueuesScreen(
                                 start = 8.dp,
                                 end = 8.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            items(mergedMyItems) { (item, tInfo) ->
-                                val qName = queues[item.outageQueueId] ?: "ID: ${item.outageQueueId}"
-
-                                OutageCard(
-                                    context,
-                                    item,
-                                    qName,
-                                    tInfo,
-                                    isToday(selectedDate) && isTimeCurrent(tInfo.start, tInfo.end)
+                            items(groupedItems, key = { it.key }) { (queueId, intervals) ->
+                                QueueScheduleCard(
+                                    context = context,
+                                    queueName = queues[queueId] ?: "ID: $queueId",
+                                    intervals = intervals,
+                                    isSelectedDateToday = isToday(selectedDate)
                                 )
                             }
                         }

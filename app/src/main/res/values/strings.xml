@@ -14,10 +14,10 @@
     <string name="connection_error">Помилка мережі: %1$s</string>
     <string name="network_error">"Помилка з'єднання"</string>
     <string name="try_again">Спробувати знову</string>
-    <string name="probably_off">МОЖЛИВО</string>
+    <string name="possible_outage">МОЖЛИВЕ ВІДКЛЮЧЕННЯ</string>
+    <string name="probably_off">ЙМОВІРНЕ ВІДКЛЮЧЕННЯ</string>
     <string name="off">ВІДКЛЮЧЕННЯ</string>
     <string name="card_queue">Черга: %1$s</string>
-    <string name="card_time">Час: %1$s - %2$s</string>
 
     <!-- Аварійні черги -->
     <string name="emergency_queues_panel_title">Черги ГАВ та СГАВ</string>

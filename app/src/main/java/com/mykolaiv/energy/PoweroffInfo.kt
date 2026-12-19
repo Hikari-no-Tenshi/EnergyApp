@@ -590,19 +590,22 @@ fun PoweroffInfoScreen(
                                         val uiSettings = when (item.type) {
                                             "AVARIYA" -> PoweroffTypeUI(
                                                 cardColor = MaterialTheme.colorScheme.errorContainer,
-                                                contentColor = MaterialTheme.colorScheme.error,
+                                                contentColor = getBestContrastColor(MaterialTheme.colorScheme.error,
+                                                    MaterialTheme.colorScheme.errorContainer),
                                                 labelText = stringResource(R.string.poweroff_type_emergency),
                                                 icon = Icons.Default.Warning
                                             )
                                             "GAO" -> PoweroffTypeUI(
                                                 cardColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.tertiary,
+                                                contentColor = getBestContrastColor(MaterialTheme.colorScheme.tertiary,
+                                                    MaterialTheme.colorScheme.tertiaryContainer),
                                                 labelText = stringResource(R.string.poweroff_type_gao),
                                                 icon = Icons.Default.Info
                                             )
                                             else -> PoweroffTypeUI(
                                                 cardColor = MaterialTheme.colorScheme.surfaceVariant,
-                                                contentColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = getBestContrastColor(MaterialTheme.colorScheme.primary,
+                                                    MaterialTheme.colorScheme.surfaceVariant),
                                                 labelText = stringResource(R.string.poweroff_type_plan),
                                                 icon = Icons.Default.DateRange
                                             )
@@ -736,7 +739,8 @@ fun PoweroffItemCard(item: PoweroffItem, uiSettings: PoweroffTypeUI) {
                 Text(
                     text = item.reason,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = getBestContrastColor(MaterialTheme.colorScheme.onSurfaceVariant,
+                        uiSettings.cardColor)
                 )
             }
         }

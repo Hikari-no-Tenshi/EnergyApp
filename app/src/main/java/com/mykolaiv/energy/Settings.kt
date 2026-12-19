@@ -504,7 +504,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.settings_alert_time_title)) },
             text = {
                 Column {
-                    listOf(30, 20, 10).forEach { mins ->
+                    listOf(30, 20, 10, 5).forEach { mins ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
