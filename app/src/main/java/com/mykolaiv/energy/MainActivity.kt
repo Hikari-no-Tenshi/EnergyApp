@@ -168,8 +168,8 @@ class MainActivity : ComponentActivity() {
                         emptyList()
                     )
                 }
-                val isEmergencyActive = emergencyQueues.any { it.enable == 1 } ||
-                        emergencySpecialQueues.any { it.enable == 1 }
+                val isEmergencyActive = emergencyQueues.any { it.enabled == 1 } ||
+                        emergencySpecialQueues.any { it.enabled == 1 }
                 val bottomSheetColor =
                     if (isEmergencyActive) Color(0xFFE53935) else Color(0xFF43A047)
                 var isLoading by remember { mutableStateOf(true) }
@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             queues.forEach { queue ->
                                 // Стан: 1 - червоний (актуальне відключення), 0 - зелений (є світло)
-                                val isActive = queue.enable == 1
+                                val isActive = queue.enabled == 1
                                 val color = if (isActive) Color(0xFFE53935) else Color(0xFF43A047)
 
                                 Box(
@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             queues.forEach { queue ->
                                 // Стан: 1 - червоний (актуальне відключення), 0 - зелений (є світло)
-                                val isActive = queue.enable == 1
+                                val isActive = queue.enabled == 1
                                 val color = if (isActive) Color(0xFFE53935) else Color(0xFF43A047)
 
                                 Box(

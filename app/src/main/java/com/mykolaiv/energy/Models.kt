@@ -6,18 +6,8 @@ import kotlinx.serialization.Serializable
 data class Queue(val id: Int, val name: String)
 data class TimeSeries(val id: Int, val start: String, val end: String)
 data class ActiveOutage(val id: Int, val from: String, val to: String?, val series: List<OutageItem>)
-data class EmergencyQueue(
-    val id: Int,
-    val name: String,
-    @SerializedName("enabled")
-    val enable: Int
-)
-data class EmergencySpecialQueue(
-    val id: Int,
-    val name: String,
-    @SerializedName("enabled")
-    val enable: Int
-)
+data class EmergencyQueue(val id: Int, val name: String, val enabled: Int)
+data class EmergencySpecialQueue(val id: Int, val name: String, val enabled: Int)
 data class FilialResponse(val idfilial: Int, val fullname: String)
 data class CityResponse(val idnaspunkt: Int, val naznaspunkt: String)
 data class StreetResponse(val idstreet: Int, val nazstreet: String)
