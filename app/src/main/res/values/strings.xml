@@ -51,6 +51,12 @@
     <string name="my_queues_title">Мої черги</string>
     <string name="no_my_queues">Ви ще не додали жодної черги в налаштуваннях</string>
 
+    <!-- Час відключень -->
+    <string name="outage_duration_total">Відключення: %1$s</string>
+    <string name="outage_duration_remaining">До ввімкнення: %1$s</string>
+    <string name="outage_duration_finished">Прогнозоване відключення завершилося</string>
+    <string name="outage_duration_possible_only">Лише можливе відключення</string>
+
     <!-- Інформація про черги -->
     <string name="queues_info_title">Інформація про черги</string>
     <string name="queues_info_short_title">Інформація</string>

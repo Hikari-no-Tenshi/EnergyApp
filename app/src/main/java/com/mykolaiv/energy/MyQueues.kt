@@ -282,7 +282,8 @@ fun MyQueuesScreen(
                                     context = context,
                                     queueName = queues[queueId] ?: "ID: $queueId",
                                     intervals = intervals,
-                                    isSelectedDateToday = isToday(selectedDate)
+                                    isSelectedDateToday = isToday(selectedDate),
+                                    currentTimeMillis = currentTime
                                 )
                             }
                         }

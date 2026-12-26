@@ -19,17 +19,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private const val TAG = "OutageCard"
+private const val TAG = "QueueScheduleCard"
 
 @Composable
 fun QueueScheduleCard(
     context: Context,
     queueName: String,
     intervals: List<Pair<OutageItem, TimeSeries>>,
-    isSelectedDateToday: Boolean
+    isSelectedDateToday: Boolean,
+    currentTimeMillis: Long
 ) {
     val blocks = remember(intervals) {
         buildVisualBlocks(intervals)
@@ -77,10 +80,21 @@ fun QueueScheduleCard(
                     Column(
                         modifier = Modifier.padding(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        val durationText = remember(
+                            block,
+                            isSelectedDateToday,
+                            currentTimeMillis
+                        ) {
+                            getBlockDurationText(
+                                context = context,
+                                block = block,
+                                isSelectedDateToday = isSelectedDateToday,
+                                currentTimeMillis = currentTimeMillis
+                            )
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
                                 text = "${block.start.take(5)} – ${block.end.take(5)}",
@@ -90,9 +104,9 @@ fun QueueScheduleCard(
                             )
 
                             Text(
-                                text = "${block.segments.sumOf { durationMinutes(it.second) } / 60} год. " +
-                                        "${block.segments.sumOf { durationMinutes(it.second) } % 60} хв.",
-                                fontSize = 12.sp,
+                                text = durationText,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -280,16 +294,175 @@ private fun outageStatusText(
     }
 }
 
-private fun durationMinutes(time: TimeSeries): Int {
-    fun toMinutes(value: String): Int {
-        val parts = value.split(":")
-        return parts[0].toInt() * 60 + parts[1].toInt()
+private val outageDurationTypes = setOf(
+    "OFF",
+    "SURE_OFF",
+    "PROBABLY_OFF"
+)
+
+private const val SECONDS_IN_DAY = 24 * 60 * 60
+
+/**
+ * Перетворює час HH:mm:ss на кількість секунд від початку доби.
+ */
+private fun timeToSeconds(value: String): Int {
+    return LocalTime.parse(value, timeFormatter).toSecondOfDay()
+}
+
+/**
+ * Тривалість одного інтервалу в секундах.
+ * Коректно обробляє перехід через опівніч.
+ */
+private fun intervalDurationSeconds(time: TimeSeries): Int {
+    val start = timeToSeconds(time.start)
+    var end = timeToSeconds(time.end)
+
+    if (end <= start) {
+        end += SECONDS_IN_DAY
     }
 
-    val start = toMinutes(time.start)
-    var end = toMinutes(time.end)
-
-    if (end <= start) end += 24 * 60
-
     return end - start
+}
+
+/**
+ * Скільки секунд минуло від початку блоку
+ * до поточного часу.
+ *
+ * Підтримує блоки, які перетинають опівніч.
+ */
+private fun elapsedSecondsInBlock(
+    block: VisualOutageBlock,
+    now: LocalTime
+): Int {
+    val start = timeToSeconds(block.start)
+
+    var elapsed = now.toSecondOfDay() - start
+
+    if (elapsed < 0) {
+        elapsed += SECONDS_IN_DAY
+    }
+
+    return elapsed
+}
+
+/**
+ * Форматує кількість хвилин.
+ */
+private fun formatDuration(totalMinutes: Int): String {
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+
+    return "$hours год. $minutes хв."
+}
+
+/**
+ * Формує інформаційний текст для конкретного блоку.
+ *
+ * До загальної тривалості входять тільки:
+ * OFF, SURE_OFF, PROBABLY_OFF.
+ *
+ * POSSIBLE_OUTAGE враховується лише при визначенні
+ * меж візуального блоку та часу до його завершення.
+ */
+private fun getBlockDurationText(
+    context: Context,
+    block: VisualOutageBlock,
+    isSelectedDateToday: Boolean,
+    currentTimeMillis: Long
+): String {
+
+    // Відкидаємо POSSIBLE_OUTAGE при розрахунку
+    // фактичної прогнозованої тривалості відключення.
+    val outageSegments = block.segments.filter { (item, _) ->
+        item.type in outageDurationTypes
+    }
+
+    // Якщо блок містить тільки POSSIBLE_OUTAGE.
+    if (outageSegments.isEmpty()) {
+        return context.getString(
+            R.string.outage_duration_possible_only
+        )
+    }
+
+    // Загальна тривалість тільки OFF / SURE_OFF / PROBABLY_OFF.
+    val totalOutageSeconds = outageSegments.sumOf { (_, time) ->
+        intervalDurationSeconds(time)
+    }
+
+    val totalOutageMinutes = totalOutageSeconds / 60
+
+    // Для іншої дати показуємо загальну тривалість,
+    // оскільки поточний час не повинен впливати на минулі
+    // або майбутні дати.
+    if (!isSelectedDateToday) {
+        return context.getString(
+            R.string.outage_duration_total,
+            formatDuration(totalOutageMinutes)
+        )
+    }
+
+    val now = Instant.ofEpochMilli(currentTimeMillis)
+        .atZone(ZoneId.systemDefault())
+        .toLocalTime()
+
+    // Повна тривалість візуального блоку,
+    // включаючи POSSIBLE_OUTAGE.
+    val blockDurationSeconds = block.segments.sumOf { (_, time) ->
+        intervalDurationSeconds(time)
+    }
+
+    val elapsedSeconds = elapsedSecondsInBlock(block, now)
+
+    // Перевіряємо, чи поточний час перебуває всередині блоку.
+    // Використовуємо напіввідкритий інтервал [початок, кінець).
+    val isCurrentBlock = elapsedSeconds < blockDurationSeconds
+
+    if (isCurrentBlock) {
+
+        // Знаходимо час завершення останнього сегмента
+        // зі статусом OFF / SURE_OFF / PROBABLY_OFF.
+        //
+        // Накопичуємо тривалість усіх сегментів від початку
+        // блоку, включаючи POSSIBLE_OUTAGE між ними.
+        var segmentEndOffset = 0
+        var lastOutageEndOffset: Int? = null
+
+        block.segments.forEach { (item, time) ->
+            segmentEndOffset += intervalDurationSeconds(time)
+
+            if (item.type in outageDurationTypes) {
+                lastOutageEndOffset = segmentEndOffset
+            }
+        }
+
+        val outageEnd = lastOutageEndOffset
+
+        if (outageEnd != null) {
+            val remainingSeconds = outageEnd - elapsedSeconds
+
+            if (remainingSeconds > 0) {
+                // Округлюємо в більшу сторону,
+                // щоб не показувати менший час, ніж залишився.
+                val remainingMinutes = (remainingSeconds + 59) / 60
+
+                return context.getString(
+                    R.string.outage_duration_remaining,
+                    formatDuration(remainingMinutes)
+                )
+            }
+        }
+
+        // Візуальний блок ще триває, але останній
+        // прогнозований період відключення вже завершився.
+        return context.getString(
+            R.string.outage_duration_finished
+        )
+    }
+
+    // Поточний час поза блоком:
+    // показуємо повну прогнозовану тривалість.
+    return context.getString(
+        R.string.outage_duration_total,
+        formatDuration(totalOutageMinutes)
+    )
 }
